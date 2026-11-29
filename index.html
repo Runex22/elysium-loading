@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Elysium – Loading</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --red:#c4161c; --white:#f4f4f4; --muted:#b4b8be; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#0a0f16; color:var(--white);
+    font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif; }
+
+  .bg { position:fixed; inset:0; background:#0a0f16 url("background.jpg") center/cover no-repeat; filter:brightness(.72); }
+  .shade { position:fixed; inset:0;
+    background:linear-gradient(to bottom, rgba(0,0,0,.45) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 60%, rgba(0,0,0,.8) 100%); }
+
+  /* Team: kleine Kästchen oben rechts */
+  .team { position:fixed; top:18px; right:18px; width:260px; display:flex; flex-direction:column; gap:6px; }
+  .box { background:rgba(8,8,10,.72); border-left:3px solid var(--red); padding:7px 10px 6px; animation:in .5s ease both; }
+  .box:nth-child(2){ animation-delay:.08s } .box:nth-child(3){ animation-delay:.16s } .box:nth-child(4){ animation-delay:.24s }
+  .role { font-size:11.5px; font-weight:700; color:#ff5a5f; margin-bottom:5px; }
+  .member { display:flex; align-items:center; gap:9px; padding:3px 0; }
+  .member .av { width:30px; height:30px; flex:none; background:#222; border:1px solid rgba(255,255,255,.25);
+    display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:#ddd; overflow:hidden; }
+  .member .av img { width:100%; height:100%; object-fit:cover; display:block; }
+  .member .nm { font-size:13px; font-weight:600; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @keyframes in { from{opacity:0; transform:translateX(14px)} to{opacity:1; transform:none} }
+
+  .brand { position:fixed; left:40px; bottom:96px; }
+  .brand .name { font-size:clamp(38px,5.5vw,76px); font-weight:800; line-height:1; text-shadow:0 2px 14px rgba(0,0,0,.6); }
+  .brand .sub { margin-top:8px; font-size:clamp(14px,1.4vw,19px); color:var(--muted); text-shadow:0 1px 8px rgba(0,0,0,.7); }
+  .brand .line { width:110px; height:3px; background:var(--red); margin-top:14px; }
+  .brand .welcome { margin-top:12px; font-size:15px; text-shadow:0 1px 8px rgba(0,0,0,.7); }
+
+  /* rechts unten sitzt GMods eigene Fortschrittsanzeige, deshalb endet unser Balken davor */
+  .progress { position:fixed; left:40px; right:460px; bottom:34px; }
+  .status { display:flex; justify-content:space-between; gap:20px; font-size:13px; color:var(--muted); margin-bottom:7px; text-shadow:0 1px 6px #000; }
+  #file { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar { height:4px; background:rgba(255,255,255,.18); }
+  .bar i { display:block; height:100%; width:0; background:var(--red); transition:width .35s ease; }
+  @media (prefers-reduced-motion:reduce){ .box{ animation:none } }
+</style>
+</head>
+<body>
+  <div class="bg"></div>
+  <div class="shade"></div>
+  <div class="team" id="team"></div>
+
+  <div class="brand">
+    <div class="name" id="servername">Elysium</div>
+    <div class="sub">Galaktisches Imperium · ImperialRP</div>
+    <div class="line"></div>
+    <div class="welcome" id="welcome"></div>
+  </div>
+
+  <div class="progress">
+    <div class="status"><span id="file">Verbinde mit dem Server …</span><span id="pct">0 %</span></div>
+    <div class="bar"><i id="fill"></i></div>
+  </div>
+
+<script>
+  // ===== KONFIGURATION =====
+  // Name und Bild werden automatisch von Steam geholt. Falls das nicht klappt (oder du es fest willst),
+  // trag bei "name" und "avatar" (Bild-Link) etwas ein. Beides ist optional.
+  var TEAM = [
+    { rank:"Community Owner", members:[
+      { id:"76561198981315478", name:"", avatar:"" },
+      { id:"76561199813438746", name:"", avatar:"" } ] },
+    { rank:"Community Verwaltung", members:[
+      { id:"76561199021781754", name:"", avatar:"" } ] },
+    { rank:"Community Manager", members:[
+      { id:"76561199015677134", name:"", avatar:"" } ] },
+    { rank:"Serverleitung", members:[
+      { id:"76561199640087463", name:"", avatar:"" } ] }
+  ];
+
+  var live = {}, myId = "", myRank = "";
+  var teamEl = document.getElementById("team");
+
+  function render() {
+    teamEl.innerHTML = "";
+    TEAM.forEach(function (r) {
+      var box = document.createElement("div"); box.className = "box";
+      var role = document.createElement("div"); role.className = "role"; role.textContent = r.rank;
+      box.appendChild(role);
+      r.members.forEach(function (m) {
+        var info = live[m.id] || {};
+        var name = m.name || info.name || m.id;
+        var avatar = m.avatar || info.avatar || "";
+        var row = document.createElement("div"); row.className = "member";
+        var av = document.createElement("div"); av.className = "av";
+        if (avatar) {
+          var img = document.createElement("img"); img.src = avatar; img.alt = "";
+          img.onerror = function () { av.removeChild(img); av.textContent = name.charAt(0).toUpperCase(); };
+          av.appendChild(img);
+        } else { av.textContent = name.charAt(0).toUpperCase(); }
+        var nm = document.createElement("div"); nm.className = "nm"; nm.textContent = name;
+        row.appendChild(av); row.appendChild(nm); box.appendChild(row);
+      });
+      teamEl.appendChild(box);
+    });
+  }
+
+  // Steam-Profil per öffentlichem CORS-Proxy holen (nur für Einträge ohne feste Angaben)
+  function fetchProfile(id) {
+    try {
+      var x = new XMLHttpRequest();
+      x.open("GET", "https://api.allorigins.win/raw?url=" + encodeURIComponent("https://steamcommunity.com/profiles/" + id + "/?xml=1"), true);
+      x.timeout = 8000;
+      x.onload = function () {
+        if (x.status !== 200) return;
+        var n = /<steamID><!\[CDATA\[([\s\S]*?)\]\]><\/steamID>/.exec(x.responseText);
+        var a = /<avatarFull><!\[CDATA\[([\s\S]*?)\]\]><\/avatarFull>/.exec(x.responseText);
+        if (n || a) { live[id] = { name: n && n[1], avatar: a && a[1] }; render(); }
+      };
+      x.send();
+    } catch (e) {}
+  }
+
+  render();
+  TEAM.forEach(function (r) { r.members.forEach(function (m) { if (!m.name || !m.avatar) fetchProfile(m.id); }); });
+
+  // ===== GMod-Callbacks =====
+  var total = 0;
+  function GameDetails(servername, serverurl, mapname, maxplayers, steamid, gamemode) {
+    document.getElementById("servername").textContent = servername || "Elysium";
+    myId = steamid || "";
+    TEAM.forEach(function (r) { r.members.forEach(function (m) { if (m.id === myId) myRank = r.rank; }); });
+    document.getElementById("welcome").textContent = myRank
+      ? "Willkommen zurück, " + myRank + "."
+      : "Willkommen auf " + (servername || "Elysium") + ".";
+  }
+  function setProgress(p) {
+    p = Math.max(0, Math.min(100, p));
+    document.getElementById("fill").style.width = p + "%";
+    document.getElementById("pct").textContent = Math.round(p) + " %";
+  }
+  function SetFilesTotal(t) { total = t; }
+  function SetFilesNeeded(n) { if (total > 0) setProgress(((total - n) / total) * 100); }
+  function DownloadingFile(f) { document.getElementById("file").textContent = "Lade: " + f.split("/").pop(); }
+  function SetStatusChanged(s) {
+    document.getElementById("file").textContent = s;
+    if (s.indexOf("Sending client info") === 0) setProgress(90);
+    if (s.indexOf("Starting Lua") === 0) setProgress(95);
+  }
+</script>
+</body>
+</html>
